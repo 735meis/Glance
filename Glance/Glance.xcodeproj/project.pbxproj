@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		35DC8BD596AE94B062AF564F /* LiteRTLM in Frameworks */ = {isa = PBXBuildFile; productRef = 11A79D49FBD3509F53C7A7AC /* LiteRTLM */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		B2A1095D30152FAB007EFF7C /* Glance.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Glance.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -23,6 +27,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				35DC8BD596AE94B062AF564F /* LiteRTLM in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -65,6 +70,7 @@
 			);
 			name = Glance;
 			packageProductDependencies = (
+				11A79D49FBD3509F53C7A7AC /* LiteRTLM */,
 			);
 			productName = Glance;
 			productReference = B2A1095D30152FAB007EFF7C /* Glance.app */;
@@ -94,6 +100,9 @@
 			);
 			mainGroup = B2A1095430152FAB007EFF7C;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				F024E09EC0E0A2E4B7D5D0C9 /* XCLocalSwiftPackageReference "Vendor/LiteRT-LM" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B2A1095E30152FAB007EFF7C /* Products */;
 			projectDirPath = "";
@@ -258,6 +267,8 @@
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Glance uses your location to give walking directions when you ask to navigate somewhere.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Glance uses the microphone so you can ask questions about what the camera sees.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Glance converts your spoken question into text so it can answer your request.";
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -306,6 +317,8 @@
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Glance uses your location to give walking directions when you ask to navigate somewhere.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Glance uses the microphone so you can ask questions about what the camera sees.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Glance converts your spoken question into text so it can answer your request.";
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -359,6 +372,21 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		F024E09EC0E0A2E4B7D5D0C9 /* XCLocalSwiftPackageReference "Vendor/LiteRT-LM" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "Vendor/LiteRT-LM";
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		11A79D49FBD3509F53C7A7AC /* LiteRTLM */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F024E09EC0E0A2E4B7D5D0C9 /* XCLocalSwiftPackageReference "Vendor/LiteRT-LM" */;
+			productName = LiteRTLM;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = B2A1095530152FAB007EFF7C /* Project object */;
 }

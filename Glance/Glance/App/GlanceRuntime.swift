@@ -49,7 +49,17 @@ final class GlanceRuntime: ObservableObject {
     init() {
         let cameraManager = CameraSessionManager()
         let frameCapture = FrameCapture(cameraSessionManager: cameraManager)
-        let baseModelClient = StubGemmaModelClient(simulatedDelay: 1.8)
+
+        // Use the real on-device Gemma 3n model when it's findable (bundled or
+        // downloaded once to Documents); otherwise fall back to canned answers
+        // so the rest of the pipeline still demos end-to-end.
+        let baseModelClient: GemmaModelClient
+        if let modelPath = ModelLocator.resolveModelPath(),
+           let realClient = try? GlanceGemmaModelClient(modelPath: modelPath) {
+            baseModelClient = realClient
+        } else {
+            baseModelClient = StubGemmaModelClient(simulatedDelay: 1.8)
+        }
         let modelClient = AppObservingModelClient(base: baseModelClient)
         let baseVoiceOutput = SpeechOutput()
         let voiceOutput = AppObservingVoiceOutput(base: baseVoiceOutput)

@@ -40,7 +40,20 @@ final class FrameCapture: NSObject, CaptureProviding {
             guard let self else { return }
 
             guard let buffer = self.latestBuffer else {
-                guard DispatchTime.now() < deadline else { return }
+                guard DispatchTime.now() < deadline else {
+                    // maxWait elapsed with no frame ever delivered (camera still
+                    // warming up, permission denied, session not running, etc.).
+                    // Previously this just returned here, leaving the caller's
+                    // completion never invoked — the whole request would hang
+                    // silently in "processing" forever. Fall back to the last
+                    // frame we do have, if any, rather than dropping the request.
+                    if let fallback = self.lastFrame {
+                        DispatchQueue.main.async { completion(fallback) }
+                    } else if let blank = FrameCapture.blankFallbackFrame() {
+                        DispatchQueue.main.async { completion(blank) }
+                    }
+                    return
+                }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
                     self?.pollForFrame(deadline: deadline, completion: completion)
                 }
@@ -51,6 +64,18 @@ final class FrameCapture: NSObject, CaptureProviding {
             self.lastFrame = frame
             DispatchQueue.main.async { completion(frame) }
         }
+    }
+
+    /// Last-resort fallback so `captureFrame` always eventually calls its
+    /// completion even if the camera has never produced a single frame yet.
+    /// The model will get a blank image and answer accordingly (or fail
+    /// gracefully through GlanceEngine's existing error path) rather than the
+    /// UI being stuck in "processing" with no way out.
+    private static func blankFallbackFrame() -> CapturedFrame? {
+        var pixelBuffer: CVPixelBuffer?
+        let status = CVPixelBufferCreate(kCFAllocatorDefault, 2, 2, kCVPixelFormatType_32BGRA, nil, &pixelBuffer)
+        guard status == kCVReturnSuccess, let pixelBuffer else { return nil }
+        return CapturedFrame(image: pixelBuffer, timestamp: Date())
     }
 }
 

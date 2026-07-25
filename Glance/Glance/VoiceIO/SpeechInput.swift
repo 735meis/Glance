@@ -48,7 +48,7 @@ final class SpeechInput: NSObject, VoiceInputProviding {
         try? audioEngine.start()
 
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
-            if let error {
+            if error != nil {
                 // Recognition failed (denied permission, no speech, etc).
                 // There's no error case in VoiceInputProviding to report
                 // through, but we must still release the mic/audio session

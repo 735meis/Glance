@@ -4,6 +4,10 @@ import Foundation
 /// QueryIntent. Hackathon-scoped: no ML classifier, just substring matching.
 final class IntentRouter: IntentRouting {
     private let identifyKeywords = ["which", "identify", "is this a", "is this an"]
+    // Checked before identifyKeywords: a currency question ("which bill is this")
+    // also matches "which", but must route to .identifyObject(hint: "") per the
+    // Model/Contracts convention (empty hint == currency), not a generic object hint.
+    private let currencyKeywords = ["bill", "dollar", "banknote", "cash", "$"]
     private let statusKeywords = ["expired", "dosage", "expiration", "is this on", "milligrams"]
     private let readKeywords = ["read"]
     private let lookAgainKeywords = ["look again", "new picture", "take another"]
@@ -17,7 +21,18 @@ final class IntentRouter: IntentRouting {
         let wantsFreshCapture = lookAgainKeywords.contains { lowered.contains($0) }
 
         if let keyword = statusKeywords.first(where: { lowered.contains($0) }) {
-            return .checkStatus(hint: hint(after: keyword, in: query) ?? keyword)
+            // Always keep the matched keyword in the hint text (not just whatever
+            // trails it in the sentence) — Sanjay's PromptBuilder sniffs this hint
+            // for "dosage"/"prescription" to pick the right prompt, and a query like
+            // "read the dosage on this label" would otherwise hand it just "on this
+            // label", losing the one word that disambiguates dosage from expiration.
+            let remainder = hint(after: keyword, in: query)
+            let combinedHint = remainder.map { "\(keyword) \($0)" } ?? keyword
+            return .checkStatus(hint: combinedHint)
+        }
+
+        if currencyKeywords.contains(where: { lowered.contains($0) }) {
+            return .identifyObject(hint: "")
         }
 
         if let keyword = identifyKeywords.first(where: { lowered.contains($0) }) {

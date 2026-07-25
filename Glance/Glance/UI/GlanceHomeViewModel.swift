@@ -12,7 +12,13 @@ final class GlanceHomeViewModel: ObservableObject {
     typealias LiveRequest = (
         _ previousFrame: CapturedFrame?,
         _ onProcessing: @escaping @MainActor () -> Void,
-        _ completion: @escaping @MainActor (CapturedFrame, ModelAnswer) -> Void
+        _ onGuidanceUpdate: @escaping @MainActor (ModelAnswer) -> Void,
+        _ completion: @escaping @MainActor (
+            CapturedFrame,
+            QueryIntent,
+            ModelAnswer,
+            Bool
+        ) -> Void
     ) -> Void
 
     enum State: Equatable {
@@ -140,7 +146,6 @@ final class GlanceHomeViewModel: ObservableObject {
 
     func beginGuidance(with instruction: String) {
         requestTask?.cancel()
-        cancelLiveRequest()
         state = .guiding(instruction)
         Haptics.guidanceUpdate()
         announce("Guiding. \(instruction)")
@@ -186,12 +191,28 @@ final class GlanceHomeViewModel: ObservableObject {
                 self.state = .processing
                 self.announce("Processing on device")
             },
-            { [weak self] frame, result in
+            { [weak self] update in
+                guard let self, self.requestID == currentRequestID else { return }
+                if update.isFinal {
+                    self.state = .answer(update.displayText)
+                    Haptics.answerReady()
+                    self.announce("Arrived. \(update.displayText)")
+                } else if case .guiding = self.state {
+                    self.updateGuidance(with: update.displayText)
+                } else {
+                    self.beginGuidance(with: update.displayText)
+                }
+            },
+            { [weak self] frame, _, result, isOngoing in
                 guard let self, self.requestID == currentRequestID else { return }
                 self.currentFrame = frame
-                self.state = .answer(result.displayText)
-                Haptics.answerReady()
-                self.announce("Answer ready. \(result.displayText)")
+                if isOngoing {
+                    self.beginGuidance(with: result.displayText)
+                } else {
+                    self.state = .answer(result.displayText)
+                    Haptics.answerReady()
+                    self.announce("Answer ready. \(result.displayText)")
+                }
             }
         )
     }

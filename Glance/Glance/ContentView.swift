@@ -14,7 +14,7 @@ struct ContentView: View {
             cameraSession: runtime.previewSession,
             liveRequest: runtime.performRequest,
             cancelLiveRequest: runtime.cancelRequest,
-            stopGuidance: runtime.cancelRequest
+            stopGuidance: runtime.stopGuidance
         )
             .onAppear {
                 runtime.start()

@@ -1,0 +1,17 @@
+.DS_Store
+
+# Xcode user state
+**/xcuserdata/
+*.xcuserstate
+
+# Swift/Xcode build output
+.build/
+DerivedData/
+
+# Landing page generated and local-only files
+node_modules/
+dist/
+.next/
+.wrangler/
+.env
+.env.local

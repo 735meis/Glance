@@ -78,7 +78,7 @@ final class GlanceHomeViewModel: ObservableObject {
             : .readText
 
         requestTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(650))
+            try? await Task.sleep(for: .milliseconds(1_200))
             guard !Task.isCancelled, let self else { return }
 
             state = .processing

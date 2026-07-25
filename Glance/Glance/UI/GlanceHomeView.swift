@@ -28,269 +28,374 @@ struct GlanceHomeView: View {
     }
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
+        GeometryReader { proxy in
+            ZStack {
+                cameraBackground
 
-            VStack(spacing: 0) {
-                preview
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                controls
-                    .padding(.horizontal, 24)
-                    .padding(.top, 22)
-                    .padding(.bottom, 18)
-                    .background(Color.black)
+                switch viewModel.state {
+                case .ready:
+                    readyState(in: proxy)
+                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                case .listening:
+                    listeningState(title: "LISTENING…", subtitle: "Ask your question")
+                        .transition(.opacity.combined(with: .scale(scale: 1.03)))
+                case .processing:
+                    listeningState(title: "THINKING…", subtitle: "Processing on device")
+                        .transition(.opacity.combined(with: .scale(scale: 1.03)))
+                case let .answer(text):
+                    answerState(text, in: proxy)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
             }
+            .frame(width: proxy.size.width, height: proxy.size.height)
         }
+        .background(Color.black)
+        .ignoresSafeArea()
+        .animation(.easeInOut(duration: 0.38), value: viewModel.state)
+        .statusBarHidden()
     }
 
-    private var preview: some View {
+    private var cameraBackground: some View {
         ZStack {
             CameraPreviewView(session: cameraSession)
 
             if cameraSession == nil {
-                rehearsalPlaceholder
-            }
-
-            LinearGradient(
-                colors: [.black.opacity(0.62), .clear, .black.opacity(0.48)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-
-            VStack(spacing: 12) {
-                statusPill
-                    .padding(.top, 18)
-
-                Spacer()
-
-                if case let .answer(text) = viewModel.state {
-                    answerCard(text)
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 20)
-                }
+                SimulatorCameraBackdrop()
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            guard case .answer = viewModel.state else { return }
-            viewModel.startFreshCapture()
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(previewAccessibilityLabel)
-        .accessibilityHint(previewAccessibilityHint)
-        .accessibilityAddTraits(previewAccessibilityTraits)
-        .accessibilityAction(named: "Start a new capture") {
-            guard case .answer = viewModel.state else { return }
-            viewModel.startFreshCapture()
+        .scaleEffect(1.08)
+        .blur(radius: backgroundBlur)
+        .overlay(Color.black.opacity(backgroundDim))
+        .accessibilityHidden(true)
+    }
+
+    private var backgroundBlur: CGFloat {
+        switch viewModel.state {
+        case .ready:
+            4
+        case .listening, .processing:
+            9
+        case .answer:
+            6
         }
     }
 
-    private var rehearsalPlaceholder: some View {
+    private var backgroundDim: Double {
+        switch viewModel.state {
+        case .ready:
+            0.32
+        case .listening, .processing:
+            0.58
+        case .answer:
+            0.46
+        }
+    }
+
+    private func readyState(in proxy: GeometryProxy) -> some View {
+        VStack(spacing: 0) {
+            Spacer()
+
+            AskGlanceButton(
+                diameter: min(proxy.size.width * 0.82, 350)
+            ) {
+                viewModel.ask()
+            }
+            .padding(.bottom, max(proxy.safeAreaInsets.bottom, 20))
+        }
+        .padding(.horizontal, 24)
+    }
+
+    private func listeningState(title: String, subtitle: String) -> some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 84)
+
+            VStack(spacing: 10) {
+                Text(title)
+                    .font(.largeTitle.weight(.black))
+                    .fontWidth(.condensed)
+                    .foregroundStyle(.white)
+                    .shadow(color: .white.opacity(0.7), radius: 9)
+                    .multilineTextAlignment(.center)
+
+                Text(subtitle)
+                    .font(.headline)
+                    .foregroundStyle(.white.opacity(0.74))
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(title) \(subtitle)")
+
+            Spacer()
+
+            LuminousListeningRing()
+                .frame(maxWidth: 330, maxHeight: 330)
+                .padding(.horizontal, 34)
+                .accessibilityHidden(true)
+
+            Spacer()
+                .frame(height: 90)
+        }
+        .padding(.horizontal, 24)
+    }
+
+    private func answerState(_ text: String, in proxy: GeometryProxy) -> some View {
+        ScrollView {
+            VStack(spacing: 22) {
+                Spacer()
+                    .frame(height: max(proxy.size.height * 0.27, 170))
+
+                HStack(spacing: 28) {
+                    GlassActionButton(
+                        title: "NEW\nSCAN",
+                        systemImage: "camera.viewfinder"
+                    ) {
+                        viewModel.startFreshCapture()
+                    }
+                    .accessibilityLabel("New scan")
+                    .accessibilityHint("Clears this answer and returns to the camera.")
+
+                    GlassActionButton(
+                        title: "ASK\nMORE?",
+                        systemImage: "mic.fill"
+                    ) {
+                        viewModel.ask(using: .voice)
+                    }
+                    .accessibilityLabel("Ask more")
+                    .accessibilityHint("Asks a follow-up question using the same camera frame.")
+                }
+
+                AnswerSheet(text: text)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 18)
+            .padding(.bottom, max(proxy.safeAreaInsets.bottom, 18))
+        }
+        .scrollIndicators(.hidden)
+    }
+}
+
+private struct AskGlanceButton: View {
+    let diameter: CGFloat
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                GlassOrb()
+
+                VStack(spacing: 16) {
+                    Image(systemName: "mic.fill")
+                        .font(.system(size: 78, weight: .medium))
+                        .accessibilityHidden(true)
+
+                    Text("ASK GLANCE")
+                        .font(.title.weight(.black))
+                        .fontWidth(.condensed)
+                        .minimumScaleFactor(0.72)
+                        .lineLimit(1)
+                }
+                .foregroundStyle(.white)
+                .padding(34)
+            }
+            .frame(width: diameter, height: diameter)
+            .contentShape(Circle())
+        }
+        .buttonStyle(PressableScaleButtonStyle())
+        .accessibilityLabel("Ask Glance a question")
+        .accessibilityHint("Double tap to start listening.")
+        .accessibilityAction(named: "Ask by voice") {
+            action()
+        }
+    }
+}
+
+private struct GlassActionButton: View {
+    let title: String
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                GlassOrb()
+
+                VStack(spacing: 7) {
+                    Image(systemName: systemImage)
+                        .font(.title3.weight(.semibold))
+                        .accessibilityHidden(true)
+
+                    Text(title)
+                        .font(.title2.weight(.black))
+                        .fontWidth(.condensed)
+                        .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.7)
+                }
+                .foregroundStyle(.white)
+                .padding(18)
+            }
+            .frame(maxWidth: 146, maxHeight: 146)
+            .aspectRatio(1, contentMode: .fit)
+            .contentShape(Circle())
+        }
+        .buttonStyle(PressableScaleButtonStyle())
+    }
+}
+
+private struct GlassOrb: View {
+    var body: some View {
+        Circle()
+            .fill(.black.opacity(0.72))
+            .background(.ultraThinMaterial, in: Circle())
+            .overlay {
+                Circle()
+                    .stroke(
+                        LinearGradient(
+                            colors: [.white, .white.opacity(0.22), .white],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 2.2
+                    )
+            }
+            .overlay {
+                Circle()
+                    .trim(from: 0.58, to: 0.78)
+                    .stroke(
+                        .white.opacity(0.9),
+                        style: StrokeStyle(lineWidth: 7, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(28))
+                    .blur(radius: 1.5)
+                    .padding(8)
+            }
+            .shadow(color: .white.opacity(0.68), radius: 10)
+            .shadow(color: .black.opacity(0.9), radius: 28, y: 16)
+    }
+}
+
+private struct LuminousListeningRing: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { timeline in
+            let time = timeline.date.timeIntervalSinceReferenceDate
+
+            ZStack {
+                ForEach(0..<9, id: \.self) { index in
+                    Circle()
+                        .trim(
+                            from: 0.015 * Double(index),
+                            to: 0.78 + 0.018 * Double(index)
+                        )
+                        .stroke(
+                            AngularGradient(
+                                colors: [
+                                    .clear,
+                                    .white.opacity(0.25),
+                                    .white,
+                                    .white.opacity(0.45),
+                                    .clear
+                                ],
+                                center: .center
+                            ),
+                            style: StrokeStyle(
+                                lineWidth: index.isMultiple(of: 3) ? 3.4 : 1.8,
+                                lineCap: .round
+                            )
+                        )
+                        .rotationEffect(
+                            .degrees(
+                                reduceMotion
+                                    ? Double(index * 31)
+                                    : (time * (index.isMultiple(of: 2) ? 22 : -17))
+                                        + Double(index * 31)
+                            )
+                        )
+                        .scaleEffect(
+                            reduceMotion
+                                ? 0.82 + Double(index) * 0.014
+                                : 0.82
+                                    + Double(index) * 0.014
+                                    + sin(time * 1.8 + Double(index)) * 0.025
+                        )
+                        .blur(radius: index.isMultiple(of: 4) ? 2.2 : 0.3)
+                }
+
+                Circle()
+                    .fill(.black.opacity(0.74))
+                    .padding(50)
+                    .shadow(color: .white.opacity(0.48), radius: 30)
+            }
+            .drawingGroup()
+        }
+    }
+}
+
+private struct AnswerSheet: View {
+    let text: String
+
+    var body: some View {
+        VStack(spacing: 20) {
+            Capsule()
+                .fill(.white.opacity(0.38))
+                .frame(width: 58, height: 6)
+                .accessibilityHidden(true)
+
+            Text(text)
+                .font(.largeTitle.weight(.black))
+                .fontWidth(.condensed)
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+        }
+        .padding(.horizontal, 28)
+        .padding(.top, 18)
+        .padding(.bottom, 42)
+        .frame(maxWidth: .infinity, minHeight: 280)
+        .background(.black.opacity(0.82), in: RoundedRectangle(cornerRadius: 38, style: .continuous))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 38, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 38, style: .continuous)
+                .stroke(.white.opacity(0.7), lineWidth: 1.4)
+        }
+        .shadow(color: .white.opacity(0.24), radius: 10)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Answer. \(text)")
+    }
+}
+
+private struct SimulatorCameraBackdrop: View {
+    var body: some View {
         ZStack {
             LinearGradient(
                 colors: [
-                    Color(red: 0.07, green: 0.16, blue: 0.17),
-                    Color(red: 0.03, green: 0.05, blue: 0.06)
+                    Color(red: 0.16, green: 0.14, blue: 0.11),
+                    Color(red: 0.04, green: 0.05, blue: 0.045)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
 
-            Image(systemName: "viewfinder")
-                .font(.system(.largeTitle, design: .rounded, weight: .thin))
-                .foregroundStyle(.white.opacity(0.32))
-                .accessibilityHidden(true)
-        }
-    }
+            VStack(spacing: 30) {
+                RoundedRectangle(cornerRadius: 28)
+                    .fill(.white.opacity(0.06))
+                    .frame(width: 260, height: 170)
 
-    @ViewBuilder
-    private var statusPill: some View {
-        switch viewModel.state {
-        case .ready, .answer:
-            EmptyView()
-        case .listening:
-            StatePill(
-                title: "Listening",
-                accessibilityLabel: "Listening",
-                systemImage: "waveform",
-                showsProgress: false,
-                isAnimated: true
-            )
-        case .processing:
-            StatePill(
-                title: "Finding a clear answer…",
-                accessibilityLabel: "Processing on device. Finding a clear answer.",
-                systemImage: nil,
-                showsProgress: true,
-                isAnimated: true
-            )
-        }
-    }
-
-    private func answerCard(_ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label("Answer", systemImage: "checkmark.circle.fill")
-                .font(.headline)
-                .foregroundStyle(Color(red: 0.52, green: 1, blue: 0.78))
-
-            Text(text)
-                .font(.largeTitle.weight(.semibold))
-                .foregroundStyle(.white)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Text("Tap the camera for a new capture.")
-                .font(.callout)
-                .foregroundStyle(.white.opacity(0.78))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(22)
-        .background(.black.opacity(0.86), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Answer. \(text). Tap the camera for a new capture.")
-    }
-
-    private var controls: some View {
-        VStack(spacing: 12) {
-            Button {
-                viewModel.ask()
-            } label: {
-                HStack(spacing: 14) {
-                    Image(systemName: primaryButtonIcon)
-                        .font(.title2.weight(.bold))
-                        .accessibilityHidden(true)
-
-                    Text(primaryButtonTitle)
-                        .font(.title2.weight(.bold))
-                        .minimumScaleFactor(0.8)
-                }
-                .frame(maxWidth: .infinity, minHeight: 76)
-                .foregroundStyle(.black)
-                .background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                Capsule()
+                    .fill(.white.opacity(0.08))
+                    .frame(width: 200, height: 90)
             }
-            .buttonStyle(.plain)
-            .disabled(viewModel.state.isBusy)
-            .opacity(viewModel.state.isBusy ? 0.48 : 1)
-            .simultaneousGesture(
-                LongPressGesture(minimumDuration: 0.7)
-                    .onEnded { _ in
-                        viewModel.ask(using: .voice)
-                    }
-            )
-            .accessibilityLabel(primaryAccessibilityLabel)
-            .accessibilityHint("Double tap to activate. Long press to ask by voice.")
-            .accessibilityAction(named: "Ask by voice") {
-                viewModel.ask(using: .voice)
-            }
-
-            Text("Hold to ask by voice")
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(.white.opacity(0.78))
-                .accessibilityHidden(true)
+            .rotationEffect(.degrees(-8))
+            .blur(radius: 4)
         }
-    }
-
-    private var primaryButtonTitle: String {
-        switch viewModel.state {
-        case .ready:
-            "Ask"
-        case .listening:
-            "Listening…"
-        case .processing:
-            "Thinking…"
-        case .answer:
-            "Ask a follow-up"
-        }
-    }
-
-    private var primaryButtonIcon: String {
-        switch viewModel.state {
-        case .ready, .answer:
-            "sparkles"
-        case .listening:
-            "waveform"
-        case .processing:
-            "ellipsis"
-        }
-    }
-
-    private var primaryAccessibilityLabel: String {
-        switch viewModel.state {
-        case .ready:
-            "Ask Glance a question"
-        case .listening:
-            "Listening"
-        case .processing:
-            "Processing"
-        case .answer:
-            "Ask Glance a follow-up question"
-        }
-    }
-
-    private var previewAccessibilityLabel: String {
-        if case .answer = viewModel.state {
-            return "Camera preview. New capture"
-        }
-        return "Camera preview"
-    }
-
-    private var previewAccessibilityHint: String {
-        if case .answer = viewModel.state {
-            return "Double tap to clear the answer and start a new capture."
-        }
-        return "Point the camera at the item you want help with."
-    }
-
-    private var previewAccessibilityTraits: AccessibilityTraits {
-        if case .answer = viewModel.state {
-            return .isButton
-        }
-        return []
     }
 }
 
-private struct StatePill: View {
-    let title: String
-    let accessibilityLabel: String
-    let systemImage: String?
-    let showsProgress: Bool
-    let isAnimated: Bool
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pulse = false
-
-    var body: some View {
-        HStack(spacing: 10) {
-            if showsProgress {
-                ProgressView()
-                    .tint(.black)
-                    .accessibilityHidden(true)
-            } else if let systemImage {
-                Image(systemName: systemImage)
-                    .accessibilityHidden(true)
-            }
-
-            Text(title)
-        }
-            .font(.headline)
-            .foregroundStyle(.black)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-            .background(.white, in: Capsule())
-            .scaleEffect(pulse ? 1.04 : 1)
-            .animation(
-                isAnimated && !reduceMotion
-                    ? .easeInOut(duration: 0.75).repeatForever(autoreverses: true)
-                    : nil,
-                value: pulse
-            )
-            .onAppear {
-                pulse = isAnimated && !reduceMotion
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(accessibilityLabel)
+private struct PressableScaleButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .brightness(configuration.isPressed ? 0.12 : 0)
+            .animation(.spring(response: 0.24, dampingFraction: 0.72), value: configuration.isPressed)
     }
 }

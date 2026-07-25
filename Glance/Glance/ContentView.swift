@@ -2,23 +2,27 @@
 //  ContentView.swift
 //  Glance
 //
-//  Created by Naman Jain on 7/25/26.
-//
 
 import SwiftUI
 
 struct ContentView: View {
-    var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
-        }
-        .padding()
-    }
-}
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var camera = DemoCameraSessionController()
 
-#Preview {
-    ContentView()
+    var body: some View {
+        GlanceHomeView(cameraSession: camera.previewSession)
+            .onAppear {
+                camera.start()
+            }
+            .onChange(of: scenePhase) { _, newPhase in
+                switch newPhase {
+                case .active:
+                    camera.start()
+                case .inactive, .background:
+                    camera.stop()
+                @unknown default:
+                    break
+                }
+            }
+    }
 }

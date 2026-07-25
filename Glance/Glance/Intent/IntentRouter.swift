@@ -7,6 +7,9 @@ final class IntentRouter: IntentRouting {
     private let statusKeywords = ["expired", "dosage", "expiration", "is this on", "milligrams"]
     private let readKeywords = ["read"]
     private let lookAgainKeywords = ["look again", "new picture", "take another"]
+    private let describeSceneKeywords = ["what's in front of me", "whats in front of me", "what is in front of me", "what do you see"]
+    private let guideKeywords = ["guide me to", "take me to"]
+    private let navigateKeywords = ["navigate to", "directions to"]
 
     func classify(query: String, hasActiveSession: Bool) -> QueryIntent {
         let lowered = query.lowercased()
@@ -23,6 +26,21 @@ final class IntentRouter: IntentRouting {
 
         if readKeywords.contains(where: { lowered.contains($0) }) {
             return .readText
+        }
+
+        // Navigation/guidance/scene-description are brand-new task
+        // requests, not follow-ups — check them before the followUp
+        // fallback even mid-session, same reasoning as "look again" below.
+        if let keyword = navigateKeywords.first(where: { lowered.contains($0) }) {
+            return .navigateTo(destination: hint(after: keyword, in: query) ?? query)
+        }
+
+        if let keyword = guideKeywords.first(where: { lowered.contains($0) }) {
+            return .guideTo(hint: hint(after: keyword, in: query) ?? query)
+        }
+
+        if describeSceneKeywords.contains(where: { lowered.contains($0) }) {
+            return .describeScene
         }
 
         // No specific task keyword matched. An explicit "look again" always

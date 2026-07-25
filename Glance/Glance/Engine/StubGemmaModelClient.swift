@@ -44,6 +44,27 @@ final class StubGemmaModelClient: GemmaModelClient {
                 spokenText: "About your follow-up \"\(question)\": still a $20 bill.",
                 displayText: "Follow-up (\(question)): still a $20 bill."
             )
+        case .describeScene:
+            return ModelAnswer(
+                spokenText: "A desk with a laptop is in front of you.",
+                displayText: "In front of you: a desk with a laptop."
+            )
+        case .guideTo(let hint):
+            // Stub never reports arrival (isFinal: false) — GuidanceSession's
+            // demo loop relies on stopGuidance() to end instead, until the
+            // real model can judge when the user has actually arrived.
+            return ModelAnswer(
+                spokenText: "Keep going, the \(hint) is ahead of you.",
+                displayText: "Guiding to \(hint): keep going.",
+                isFinal: false
+            )
+        case .navigateTo:
+            // Never actually reached — GlanceEngine routes .navigateTo
+            // straight to MapNavigating without calling the model.
+            return ModelAnswer(
+                spokenText: "Navigation doesn't use the model.",
+                displayText: "Navigation doesn't use the model."
+            )
         }
     }
 }

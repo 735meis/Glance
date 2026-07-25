@@ -30,9 +30,21 @@ final class CameraSessionManager: NSObject {
         }
     }
 
-    /// Configures the session and starts running it. Safe to call once;
-    /// call `stop()` when the preview is no longer visible.
+    /// Requests permission (if needed), configures the session, and starts
+    /// running it. Safe to call once; call `stop()` when the preview is no
+    /// longer visible.
     func start(completion: ((Bool) -> Void)? = nil) {
+        requestPermission { [weak self] granted in
+            guard let self else { return }
+            guard granted else {
+                completion?(false)
+                return
+            }
+            self.configureAndStart(completion: completion)
+        }
+    }
+
+    private func configureAndStart(completion: ((Bool) -> Void)?) {
         sessionQueue.async { [weak self] in
             guard let self else { return }
             guard !self.session.isRunning else {
@@ -66,6 +78,19 @@ final class CameraSessionManager: NSObject {
         sessionQueue.async { [weak self] in
             guard let self, self.session.isRunning else { return }
             self.session.stopRunning()
+        }
+    }
+
+    /// Thread-safe way for other Capture/ types (e.g. FrameCapture) to add
+    /// an output to the session. All session mutation is serialized on
+    /// `sessionQueue` — AVCaptureSession is not safe to configure from
+    /// multiple queues concurrently.
+    func addOutput(_ output: AVCaptureOutput) {
+        sessionQueue.sync {
+            guard session.canAddOutput(output) else { return }
+            session.beginConfiguration()
+            session.addOutput(output)
+            session.commitConfiguration()
         }
     }
 }

@@ -6,11 +6,17 @@ import Speech
 /// use voice invocation. Tap-only invocation may skip this entirely and
 /// pass a default query string straight to IntentRouter.
 final class SpeechInput: NSObject, VoiceInputProviding {
+    /// Hard cap on a single listening session, so a query that never
+    /// auto-finalizes (e.g. background noise, no silence detected) doesn't
+    /// leave the mic and audio session tied up indefinitely.
+    private static let maxListenDuration: TimeInterval = 8.0
+
     private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
     private let audioEngine = AVAudioEngine()
 
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
+    private var timeoutWorkItem: DispatchWorkItem?
 
     func requestPermission(completion: @escaping (Bool) -> Void) {
         SFSpeechRecognizer.requestAuthorization { status in
@@ -42,15 +48,29 @@ final class SpeechInput: NSObject, VoiceInputProviding {
         try? audioEngine.start()
 
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
+            if let error {
+                // Recognition failed (denied permission, no speech, etc).
+                // There's no error case in VoiceInputProviding to report
+                // through, but we must still release the mic/audio session
+                // rather than leaving them running indefinitely.
+                self?.stopListening()
+                return
+            }
             guard let result, result.isFinal else { return }
             DispatchQueue.main.async {
                 completion(result.bestTranscription.formattedString)
             }
             self?.stopListening()
         }
+
+        let timeout = DispatchWorkItem { [weak self] in self?.stopListening() }
+        timeoutWorkItem = timeout
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.maxListenDuration, execute: timeout)
     }
 
     func stopListening() {
+        timeoutWorkItem?.cancel()
+        timeoutWorkItem = nil
         audioEngine.stop()
         audioEngine.inputNode.removeTap(onBus: 0)
         request?.endAudio()

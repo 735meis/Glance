@@ -1,0 +1,17 @@
+{
+  "name": "Glance — Ask what matters",
+  "short_name": "Glance",
+  "description": "A private, on-device visual assistant for blind and low-vision people.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#121514",
+  "theme_color": "#121514",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

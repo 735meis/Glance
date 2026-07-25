@@ -7,19 +7,23 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var camera = DemoCameraSessionController()
+    @StateObject private var runtime = GlanceRuntime()
 
     var body: some View {
-        GlanceHomeView(cameraSession: camera.previewSession)
+        GlanceHomeView(
+            cameraSession: runtime.previewSession,
+            liveRequest: runtime.performRequest,
+            cancelLiveRequest: runtime.cancelRequest
+        )
             .onAppear {
-                camera.start()
+                runtime.start()
             }
             .onChange(of: scenePhase) { _, newPhase in
                 switch newPhase {
                 case .active:
-                    camera.start()
+                    runtime.start()
                 case .inactive, .background:
-                    camera.stop()
+                    runtime.stop()
                 @unknown default:
                     break
                 }

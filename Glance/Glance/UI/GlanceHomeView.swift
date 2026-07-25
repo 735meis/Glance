@@ -16,12 +16,16 @@ struct GlanceHomeView: View {
         cameraSession: AVCaptureSession? = nil,
         captureFrame: @escaping @MainActor () -> CapturedFrame? = {
             MockCapturedFrame.make()
-        }
+        },
+        liveRequest: GlanceHomeViewModel.LiveRequest? = nil,
+        cancelLiveRequest: @escaping @MainActor () -> Void = {}
     ) {
         _viewModel = StateObject(
             wrappedValue: GlanceHomeViewModel(
                 engine: engine,
-                captureFrame: captureFrame
+                captureFrame: captureFrame,
+                liveRequest: liveRequest,
+                cancelLiveRequest: cancelLiveRequest
             )
         )
         self.cameraSession = cameraSession

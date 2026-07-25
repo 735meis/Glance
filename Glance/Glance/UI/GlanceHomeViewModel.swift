@@ -9,6 +9,12 @@ import UIKit
 
 @MainActor
 final class GlanceHomeViewModel: ObservableObject {
+    typealias LiveRequest = (
+        _ previousFrame: CapturedFrame?,
+        _ onProcessing: @escaping @MainActor () -> Void,
+        _ completion: @escaping @MainActor (CapturedFrame, ModelAnswer) -> Void
+    ) -> Void
+
     enum State: Equatable {
         case ready
         case listening
@@ -29,16 +35,22 @@ final class GlanceHomeViewModel: ObservableObject {
 
     private let engine: any GlanceEngineProtocol
     private let captureFrame: @MainActor () -> CapturedFrame?
+    private let liveRequest: LiveRequest?
+    private let cancelLiveRequest: @MainActor () -> Void
     private var requestTask: Task<Void, Never>?
     private var requestID = UUID()
     private var currentFrame: CapturedFrame?
 
     init(
         engine: any GlanceEngineProtocol,
-        captureFrame: @escaping @MainActor () -> CapturedFrame?
+        captureFrame: @escaping @MainActor () -> CapturedFrame?,
+        liveRequest: LiveRequest? = nil,
+        cancelLiveRequest: @escaping @MainActor () -> Void = {}
     ) {
         self.engine = engine
         self.captureFrame = captureFrame
+        self.liveRequest = liveRequest
+        self.cancelLiveRequest = cancelLiveRequest
     }
 
     deinit {
@@ -53,6 +65,15 @@ final class GlanceHomeViewModel: ObservableObject {
             isFollowUp = true
         } else {
             isFollowUp = false
+        }
+
+        if let liveRequest {
+            beginLiveRequest(
+                reusing: isFollowUp ? currentFrame : nil,
+                invocation: invocation,
+                liveRequest: liveRequest
+            )
+            return
         }
 
         let frame: CapturedFrame
@@ -101,6 +122,7 @@ final class GlanceHomeViewModel: ObservableObject {
 
     func startFreshCapture() {
         requestTask?.cancel()
+        cancelLiveRequest()
         requestID = UUID()
         currentFrame = nil
         state = .ready
@@ -109,6 +131,37 @@ final class GlanceHomeViewModel: ObservableObject {
 
     private func announce(_ message: String) {
         UIAccessibility.post(notification: .announcement, argument: message)
+    }
+
+    private func beginLiveRequest(
+        reusing previousFrame: CapturedFrame?,
+        invocation: Invocation,
+        liveRequest: LiveRequest
+    ) {
+        requestTask?.cancel()
+        cancelLiveRequest()
+
+        requestID = UUID()
+        let currentRequestID = requestID
+        state = .listening
+        Haptics.capture()
+        announce(invocation == .voice ? "Listening for your follow-up question" : "Listening for your question")
+
+        liveRequest(
+            previousFrame,
+            { [weak self] in
+                guard let self, self.requestID == currentRequestID else { return }
+                self.state = .processing
+                self.announce("Processing on device")
+            },
+            { [weak self] frame, result in
+                guard let self, self.requestID == currentRequestID else { return }
+                self.currentFrame = frame
+                self.state = .answer(result.displayText)
+                Haptics.answerReady()
+                self.announce("Answer ready. \(result.displayText)")
+            }
+        )
     }
 }
 

@@ -20,9 +20,15 @@ final class GlanceHomeViewModel: ObservableObject {
         case listening
         case processing
         case answer(String)
+        case guiding(String)
 
         var isBusy: Bool {
-            self == .listening || self == .processing
+            switch self {
+            case .listening, .processing, .guiding:
+                true
+            case .ready, .answer:
+                false
+            }
         }
     }
 
@@ -37,6 +43,7 @@ final class GlanceHomeViewModel: ObservableObject {
     private let captureFrame: @MainActor () -> CapturedFrame?
     private let liveRequest: LiveRequest?
     private let cancelLiveRequest: @MainActor () -> Void
+    private let stopGuidance: @MainActor () -> Void
     private var requestTask: Task<Void, Never>?
     private var requestID = UUID()
     private var currentFrame: CapturedFrame?
@@ -45,12 +52,14 @@ final class GlanceHomeViewModel: ObservableObject {
         engine: any GlanceEngineProtocol,
         captureFrame: @escaping @MainActor () -> CapturedFrame?,
         liveRequest: LiveRequest? = nil,
-        cancelLiveRequest: @escaping @MainActor () -> Void = {}
+        cancelLiveRequest: @escaping @MainActor () -> Void = {},
+        stopGuidance: @escaping @MainActor () -> Void = {}
     ) {
         self.engine = engine
         self.captureFrame = captureFrame
         self.liveRequest = liveRequest
         self.cancelLiveRequest = cancelLiveRequest
+        self.stopGuidance = stopGuidance
     }
 
     deinit {
@@ -129,6 +138,29 @@ final class GlanceHomeViewModel: ObservableObject {
         announce("Ready for a new question")
     }
 
+    func beginGuidance(with instruction: String) {
+        requestTask?.cancel()
+        cancelLiveRequest()
+        state = .guiding(instruction)
+        Haptics.guidanceUpdate()
+        announce("Guiding. \(instruction)")
+    }
+
+    func updateGuidance(with instruction: String) {
+        guard case .guiding = state else { return }
+        state = .guiding(instruction)
+        Haptics.guidanceUpdate()
+        announce(instruction)
+    }
+
+    func stopGuidanceSession() {
+        stopGuidance()
+        requestID = UUID()
+        currentFrame = nil
+        state = .ready
+        announce("Guidance stopped. Ready for a new question.")
+    }
+
     private func announce(_ message: String) {
         UIAccessibility.post(notification: .announcement, argument: message)
     }
@@ -172,5 +204,9 @@ private enum Haptics {
 
     static func answerReady() {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+
+    static func guidanceUpdate() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 }

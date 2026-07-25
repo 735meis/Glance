@@ -255,6 +255,7 @@
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Glance uses the rear camera to answer questions about what you point at.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Glance uses your location to give walking directions when you ask to navigate somewhere.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Glance uses the microphone so you can ask questions about what the camera sees.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Glance converts your spoken question into text so it can answer your request.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
@@ -302,6 +303,7 @@
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Glance uses the rear camera to answer questions about what you point at.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Glance uses your location to give walking directions when you ask to navigate somewhere.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Glance uses the microphone so you can ask questions about what the camera sees.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Glance converts your spoken question into text so it can answer your request.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;

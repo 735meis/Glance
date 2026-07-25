@@ -7,6 +7,7 @@ import AVFoundation
 import SwiftUI
 
 struct GlanceHomeView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @StateObject private var viewModel: GlanceHomeViewModel
 
     private let cameraSession: AVCaptureSession?
@@ -18,14 +19,16 @@ struct GlanceHomeView: View {
             MockCapturedFrame.make()
         },
         liveRequest: GlanceHomeViewModel.LiveRequest? = nil,
-        cancelLiveRequest: @escaping @MainActor () -> Void = {}
+        cancelLiveRequest: @escaping @MainActor () -> Void = {},
+        stopGuidance: @escaping @MainActor () -> Void = {}
     ) {
         _viewModel = StateObject(
             wrappedValue: GlanceHomeViewModel(
                 engine: engine,
                 captureFrame: captureFrame,
                 liveRequest: liveRequest,
-                cancelLiveRequest: cancelLiveRequest
+                cancelLiveRequest: cancelLiveRequest,
+                stopGuidance: stopGuidance
             )
         )
         self.cameraSession = cameraSession
@@ -48,6 +51,9 @@ struct GlanceHomeView: View {
                         .transition(.opacity.combined(with: .scale(scale: 1.03)))
                 case let .answer(text):
                     answerState(text, in: proxy)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                case let .guiding(instruction):
+                    guidanceState(instruction, in: proxy)
                         .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
             }
@@ -77,7 +83,7 @@ struct GlanceHomeView: View {
         switch viewModel.state {
         case .ready:
             4
-        case .listening, .processing:
+        case .listening, .processing, .guiding:
             9
         case .answer:
             6
@@ -92,6 +98,8 @@ struct GlanceHomeView: View {
             0.58
         case .answer:
             0.46
+        case .guiding:
+            0.66
         }
     }
 
@@ -147,25 +155,7 @@ struct GlanceHomeView: View {
                 Spacer()
                     .frame(height: max(proxy.size.height * 0.27, 170))
 
-                HStack(spacing: 28) {
-                    GlassActionButton(
-                        title: "NEW\nSCAN",
-                        systemImage: "camera.viewfinder"
-                    ) {
-                        viewModel.startFreshCapture()
-                    }
-                    .accessibilityLabel("New scan")
-                    .accessibilityHint("Clears this answer and returns to the camera.")
-
-                    GlassActionButton(
-                        title: "ASK\nMORE?",
-                        systemImage: "mic.fill"
-                    ) {
-                        viewModel.ask(using: .voice)
-                    }
-                    .accessibilityLabel("Ask more")
-                    .accessibilityHint("Asks a follow-up question using the same camera frame.")
-                }
+                answerActions
 
                 AnswerSheet(text: text)
             }
@@ -175,9 +165,88 @@ struct GlanceHomeView: View {
         }
         .scrollIndicators(.hidden)
     }
+
+    @ViewBuilder
+    private var answerActions: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(spacing: 18) {
+                newScanButton
+                askMoreButton
+            }
+        } else {
+            HStack(spacing: 28) {
+                newScanButton
+                askMoreButton
+            }
+        }
+    }
+
+    private var newScanButton: some View {
+        GlassActionButton(
+            title: "NEW\nSCAN",
+            systemImage: "camera.viewfinder",
+            diameter: dynamicTypeSize.isAccessibilitySize ? 174 : 146
+        ) {
+            viewModel.startFreshCapture()
+        }
+        .accessibilityLabel("New scan")
+        .accessibilityHint("Clears this answer and returns to the camera.")
+    }
+
+    private var askMoreButton: some View {
+        GlassActionButton(
+            title: "ASK\nMORE?",
+            systemImage: "mic.fill",
+            diameter: dynamicTypeSize.isAccessibilitySize ? 174 : 146
+        ) {
+            viewModel.ask(using: .voice)
+        }
+        .accessibilityLabel("Ask more")
+        .accessibilityHint("Asks a follow-up question using the same camera frame.")
+    }
+
+    private func guidanceState(_ instruction: String, in proxy: GeometryProxy) -> some View {
+        ScrollView {
+            VStack(spacing: 26) {
+                Spacer()
+                    .frame(height: max(proxy.safeAreaInsets.top + 36, 70))
+
+                Label("GUIDING…", systemImage: "location.north.fill")
+                    .font(.largeTitle.weight(.black))
+                    .fontWidth(.condensed)
+                    .foregroundStyle(.white)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Guiding")
+
+                Spacer()
+                    .frame(height: max(proxy.size.height * 0.16, 90))
+
+                GuidanceInstructionCard(instruction: instruction)
+
+                Button {
+                    viewModel.stopGuidanceSession()
+                } label: {
+                    Label("STOP GUIDANCE", systemImage: "stop.fill")
+                        .font(.title2.weight(.black))
+                        .fontWidth(.condensed)
+                        .frame(maxWidth: .infinity, minHeight: 64)
+                        .foregroundStyle(.black)
+                        .background(.white, in: Capsule())
+                }
+                .buttonStyle(PressableScaleButtonStyle())
+                .accessibilityLabel("Stop guidance")
+                .accessibilityHint("Ends the guidance session and returns to the camera.")
+            }
+            .padding(.horizontal, 24)
+            .padding(.bottom, max(proxy.safeAreaInsets.bottom, 20))
+        }
+        .scrollIndicators(.hidden)
+    }
 }
 
 private struct AskGlanceButton: View {
+    @ScaledMetric(relativeTo: .largeTitle) private var microphoneSize: CGFloat = 78
+
     let diameter: CGFloat
     let action: () -> Void
 
@@ -188,7 +257,7 @@ private struct AskGlanceButton: View {
 
                 VStack(spacing: 16) {
                     Image(systemName: "mic.fill")
-                        .font(.system(size: 78, weight: .medium))
+                        .font(.system(size: microphoneSize, weight: .medium))
                         .accessibilityHidden(true)
 
                     Text("ASK GLANCE")
@@ -215,6 +284,7 @@ private struct AskGlanceButton: View {
 private struct GlassActionButton: View {
     let title: String
     let systemImage: String
+    let diameter: CGFloat
     let action: () -> Void
 
     var body: some View {
@@ -236,11 +306,33 @@ private struct GlassActionButton: View {
                 .foregroundStyle(.white)
                 .padding(18)
             }
-            .frame(maxWidth: 146, maxHeight: 146)
-            .aspectRatio(1, contentMode: .fit)
+            .frame(width: diameter, height: diameter)
             .contentShape(Circle())
         }
         .buttonStyle(PressableScaleButtonStyle())
+    }
+}
+
+private struct GuidanceInstructionCard: View {
+    let instruction: String
+
+    var body: some View {
+        Text(instruction)
+            .font(.largeTitle.weight(.black))
+            .fontWidth(.condensed)
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 220)
+            .padding(28)
+            .background(.black.opacity(0.84), in: RoundedRectangle(cornerRadius: 38, style: .continuous))
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 38, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 38, style: .continuous)
+                    .stroke(.white.opacity(0.82), lineWidth: 2)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Guidance instruction. \(instruction)")
     }
 }
 

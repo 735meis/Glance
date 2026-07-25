@@ -13,7 +13,8 @@ struct ContentView: View {
         GlanceHomeView(
             cameraSession: runtime.previewSession,
             liveRequest: runtime.performRequest,
-            cancelLiveRequest: runtime.cancelRequest
+            cancelLiveRequest: runtime.cancelRequest,
+            stopGuidance: runtime.cancelRequest
         )
             .onAppear {
                 runtime.start()

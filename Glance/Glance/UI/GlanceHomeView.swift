@@ -11,6 +11,8 @@ struct GlanceHomeView: View {
     @StateObject private var viewModel: GlanceHomeViewModel
 
     private let cameraSession: AVCaptureSession?
+    private let selectedVoiceName: String
+    private let selectNextVoice: @MainActor () -> Void
 
     init(
         engine: any GlanceEngineProtocol = MockGlanceEngine(),
@@ -20,7 +22,10 @@ struct GlanceHomeView: View {
         },
         liveRequest: GlanceHomeViewModel.LiveRequest? = nil,
         cancelLiveRequest: @escaping @MainActor () -> Void = {},
-        stopGuidance: @escaping @MainActor () -> Void = {}
+        stopGuidance: @escaping @MainActor () -> Void = {},
+        registerVoiceControl: @escaping GlanceHomeViewModel.VoiceControlRegistration = { _ in },
+        selectedVoiceName: String = "Default",
+        selectNextVoice: @escaping @MainActor () -> Void = {}
     ) {
         _viewModel = StateObject(
             wrappedValue: GlanceHomeViewModel(
@@ -28,10 +33,13 @@ struct GlanceHomeView: View {
                 captureFrame: captureFrame,
                 liveRequest: liveRequest,
                 cancelLiveRequest: cancelLiveRequest,
-                stopGuidance: stopGuidance
+                stopGuidance: stopGuidance,
+                registerVoiceControl: registerVoiceControl
             )
         )
         self.cameraSession = cameraSession
+        self.selectedVoiceName = selectedVoiceName
+        self.selectNextVoice = selectNextVoice
     }
 
     var body: some View {
@@ -42,27 +50,82 @@ struct GlanceHomeView: View {
                 switch viewModel.state {
                 case .ready:
                     readyState(in: proxy)
-                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                        .transition(.scale.combined(with: .opacity))
                 case .listening:
-                    listeningState(title: "LISTENING…", subtitle: "Ask your question")
-                        .transition(.opacity.combined(with: .scale(scale: 1.03)))
+                    activeState(
+                        phase: .listening,
+                        subtitle: "Ask your question",
+                        in: proxy
+                    )
+                    .transition(.scale.combined(with: .opacity))
+                case .followUp:
+                    activeState(
+                        phase: .listening,
+                        subtitle: "Ask a follow-up",
+                        in: proxy
+                    )
+                    .transition(.scale.combined(with: .opacity))
                 case .processing:
-                    listeningState(title: "THINKING…", subtitle: "Processing on device")
-                        .transition(.opacity.combined(with: .scale(scale: 1.03)))
+                    activeState(
+                        phase: .processing,
+                        subtitle: "Processing your image",
+                        in: proxy
+                    )
+                    .transition(.scale.combined(with: .opacity))
                 case let .answer(text):
                     answerState(text, in: proxy)
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        .transition(
+                            .move(edge: .bottom)
+                                .combined(with: .scale(scale: 0.96))
+                                .combined(with: .opacity)
+                        )
                 case let .guiding(instruction):
                     guidanceState(instruction, in: proxy)
                         .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
+
+                VStack {
+                    voiceControls
+                        .padding(.top, max(proxy.safeAreaInsets.top, 12))
+                    Spacer()
+                }
+                .padding(.horizontal, 16)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .background(Color.black)
         .ignoresSafeArea()
-        .animation(.easeInOut(duration: 0.38), value: viewModel.state)
+        .animation(
+            .spring(response: 0.4, dampingFraction: 0.75),
+            value: viewModel.state
+        )
         .statusBarHidden()
+        .onAppear {
+            viewModel.activateVoiceControl()
+        }
+    }
+
+    private var voiceControls: some View {
+        Button {
+            selectNextVoice()
+        } label: {
+            Label(selectedVoiceName, systemImage: "person.wave.2.fill")
+                .font(.caption.weight(.black))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 48)
+                .foregroundStyle(.white)
+                .background(.black.opacity(0.78), in: Capsule())
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay {
+                    Capsule().stroke(.white.opacity(0.72), lineWidth: 1.5)
+                }
+        }
+        .buttonStyle(PressableScaleButtonStyle())
+        .accessibilityLabel("Change speaking voice. Current voice \(selectedVoiceName)")
+        .accessibilityHint("Selects the next available English voice.")
+        .environment(\.colorScheme, .dark)
     }
 
     private var cameraBackground: some View {
@@ -83,7 +146,7 @@ struct GlanceHomeView: View {
         switch viewModel.state {
         case .ready:
             4
-        case .listening, .processing, .guiding:
+        case .listening, .followUp, .processing, .guiding:
             9
         case .answer:
             6
@@ -94,7 +157,7 @@ struct GlanceHomeView: View {
         switch viewModel.state {
         case .ready:
             0.32
-        case .listening, .processing:
+        case .listening, .followUp, .processing:
             0.58
         case .answer:
             0.46
@@ -104,47 +167,54 @@ struct GlanceHomeView: View {
     }
 
     private func readyState(in proxy: GeometryProxy) -> some View {
-        VStack(spacing: 0) {
-            Spacer()
+        Button {
+            viewModel.handleScreenTap()
+        } label: {
+            VStack(spacing: 0) {
+                Spacer()
 
-            AskGlanceButton(
-                diameter: min(proxy.size.width * 0.82, 350)
-            ) {
-                viewModel.ask()
+                AnimatedMicButton(
+                    phase: .ready,
+                    diameter: min(proxy.size.width * 0.82, 350)
+                )
+                .accessibilityHidden(true)
+                .padding(.bottom, max(proxy.safeAreaInsets.bottom, 20))
             }
-            .padding(.bottom, max(proxy.safeAreaInsets.bottom, 20))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .padding(.horizontal, 24)
         }
-        .padding(.horizontal, 24)
+        .buttonStyle(PressableScaleButtonStyle())
+        .accessibilityLabel("Ask Glance a question")
+        .accessibilityHint("Double tap anywhere to start listening.")
+        .accessibilityAction(named: "Ask by voice") {
+            viewModel.ask(using: .voice)
+        }
     }
 
-    private func listeningState(title: String, subtitle: String) -> some View {
+    private func activeState(
+        phase: AnimatedMicButton.Phase,
+        subtitle: String,
+        in proxy: GeometryProxy
+    ) -> some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 84)
-
-            VStack(spacing: 10) {
-                Text(title)
-                    .font(.largeTitle.weight(.black))
-                    .fontWidth(.condensed)
-                    .foregroundStyle(.white)
-                    .shadow(color: .white.opacity(0.7), radius: 9)
-                    .multilineTextAlignment(.center)
-
-                Text(subtitle)
-                    .font(.headline)
-                    .foregroundStyle(.white.opacity(0.74))
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("\(title) \(subtitle)")
-
             Spacer()
 
-            LuminousListeningRing()
-                .frame(maxWidth: 330, maxHeight: 330)
-                .padding(.horizontal, 34)
+            AnimatedMicButton(
+                phase: phase,
+                diameter: min(proxy.size.width * 0.64, 280)
+            )
+            .transition(.scale.combined(with: .opacity))
+
+            Text(subtitle)
+                .font(.headline)
+                .foregroundStyle(.white.opacity(0.76))
+                .multilineTextAlignment(.center)
+                .padding(.top, 12)
                 .accessibilityHidden(true)
 
             Spacer()
-                .frame(height: 90)
+                .frame(height: max(proxy.safeAreaInsets.bottom + 64, 90))
         }
         .padding(.horizontal, 24)
     }
@@ -158,6 +228,10 @@ struct GlanceHomeView: View {
                 answerActions
 
                 AnswerSheet(text: text)
+                    .transition(
+                        .move(edge: .bottom)
+                            .combined(with: .opacity)
+                    )
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 18)
@@ -241,43 +315,6 @@ struct GlanceHomeView: View {
             .padding(.bottom, max(proxy.safeAreaInsets.bottom, 20))
         }
         .scrollIndicators(.hidden)
-    }
-}
-
-private struct AskGlanceButton: View {
-    @ScaledMetric(relativeTo: .largeTitle) private var microphoneSize: CGFloat = 78
-
-    let diameter: CGFloat
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            ZStack {
-                GlassOrb()
-
-                VStack(spacing: 16) {
-                    Image(systemName: "mic.fill")
-                        .font(.system(size: microphoneSize, weight: .medium))
-                        .accessibilityHidden(true)
-
-                    Text("ASK GLANCE")
-                        .font(.title.weight(.black))
-                        .fontWidth(.condensed)
-                        .minimumScaleFactor(0.72)
-                        .lineLimit(1)
-                }
-                .foregroundStyle(.white)
-                .padding(34)
-            }
-            .frame(width: diameter, height: diameter)
-            .contentShape(Circle())
-        }
-        .buttonStyle(PressableScaleButtonStyle())
-        .accessibilityLabel("Ask Glance a question")
-        .accessibilityHint("Double tap to start listening.")
-        .accessibilityAction(named: "Ask by voice") {
-            action()
-        }
     }
 }
 
@@ -368,64 +405,6 @@ private struct GlassOrb: View {
     }
 }
 
-private struct LuminousListeningRing: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { timeline in
-            let time = timeline.date.timeIntervalSinceReferenceDate
-
-            ZStack {
-                ForEach(0..<9, id: \.self) { index in
-                    Circle()
-                        .trim(
-                            from: 0.015 * Double(index),
-                            to: 0.78 + 0.018 * Double(index)
-                        )
-                        .stroke(
-                            AngularGradient(
-                                colors: [
-                                    .clear,
-                                    .white.opacity(0.25),
-                                    .white,
-                                    .white.opacity(0.45),
-                                    .clear
-                                ],
-                                center: .center
-                            ),
-                            style: StrokeStyle(
-                                lineWidth: index.isMultiple(of: 3) ? 3.4 : 1.8,
-                                lineCap: .round
-                            )
-                        )
-                        .rotationEffect(
-                            .degrees(
-                                reduceMotion
-                                    ? Double(index * 31)
-                                    : (time * (index.isMultiple(of: 2) ? 22 : -17))
-                                        + Double(index * 31)
-                            )
-                        )
-                        .scaleEffect(
-                            reduceMotion
-                                ? 0.82 + Double(index) * 0.014
-                                : 0.82
-                                    + Double(index) * 0.014
-                                    + sin(time * 1.8 + Double(index)) * 0.025
-                        )
-                        .blur(radius: index.isMultiple(of: 4) ? 2.2 : 0.3)
-                }
-
-                Circle()
-                    .fill(.black.opacity(0.74))
-                    .padding(50)
-                    .shadow(color: .white.opacity(0.48), radius: 30)
-            }
-            .drawingGroup()
-        }
-    }
-}
-
 private struct AnswerSheet: View {
     let text: String
 
@@ -465,8 +444,8 @@ private struct SimulatorCameraBackdrop: View {
         ZStack {
             LinearGradient(
                 colors: [
-                    Color(red: 0.16, green: 0.14, blue: 0.11),
-                    Color(red: 0.04, green: 0.05, blue: 0.045)
+                    Color(white: 0.16),
+                    Color(white: 0.035)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -494,4 +473,11 @@ private struct PressableScaleButtonStyle: ButtonStyle {
             .brightness(configuration.isPressed ? 0.12 : 0)
             .animation(.spring(response: 0.24, dampingFraction: 0.72), value: configuration.isPressed)
     }
+}
+
+#Preview("Mock Glance flow") {
+    GlanceHomeView(
+        engine: MockGlanceEngine(delay: .milliseconds(2_400))
+    )
+    .environment(\.colorScheme, .dark)
 }

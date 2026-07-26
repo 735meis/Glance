@@ -9,13 +9,26 @@ import AppKit
 #endif
 
 enum ImageConversion {
-    private static let context = CIContext()
+    private static let maximumDimension: CGFloat = 768
+    private static let context = CIContext(options: [.cacheIntermediates: false])
+    private static let colorSpace = CGColorSpaceCreateDeviceRGB()
 
     /// Converts a captured camera frame to JPEG bytes for the model's image input.
-    /// Runs on every request, so this stays a single CIContext render — no extra copies.
+    /// Matches the app's memory-safe conversion path for device parity.
     static func jpegData(from pixelBuffer: CVPixelBuffer, quality: CGFloat = 0.85) -> Data? {
         let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
-        guard let cgImage = context.createCGImage(ciImage, from: ciImage.extent) else {
+        let longestEdge = max(ciImage.extent.width, ciImage.extent.height)
+        let scale = min(1, maximumDimension / longestEdge)
+        let modelImage = ciImage.transformed(
+            by: CGAffineTransform(scaleX: scale, y: scale)
+        )
+
+        guard let cgImage = context.createCGImage(
+            modelImage,
+            from: modelImage.extent,
+            format: .RGBA8,
+            colorSpace: colorSpace
+        ) else {
             return nil
         }
 
@@ -23,7 +36,10 @@ enum ImageConversion {
         return UIImage(cgImage: cgImage).jpegData(compressionQuality: quality)
         #elseif canImport(AppKit)
         let rep = NSBitmapImageRep(cgImage: cgImage)
-        return rep.representation(using: .jpeg, properties: [.compressionFactor: quality])
+        return rep.representation(
+            using: .jpeg,
+            properties: [.compressionFactor: quality]
+        )
         #else
         return nil
         #endif

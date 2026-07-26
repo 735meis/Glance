@@ -4,14 +4,22 @@ enum PromptBuilder {
     static func prompt(for intent: QueryIntent) -> String {
         switch intent {
         case .readText:
-            return "Read the visible text in this image aloud, exactly as written. If there's no clear text, say so."
+            return """
+            Carefully read all clearly visible text in this image aloud, exactly as written and in natural \
+            reading order. This may be a full book page, document, menu, or sign, so do not summarize it and \
+            do not stop after the first sentences. Preserve important punctuation, prices, headings, and \
+            paragraph order. If part of the text is unclear, read the clear portion and briefly identify \
+            where the unreadable portion occurs instead of guessing.
+            """
 
         case .identifyObject(let hint) where hint.trimmingCharacters(in: .whitespaces).isEmpty:
             // Intent contract: an empty hint means "identify the currency bill" (per CLAUDE.md).
             return """
-            Identify the denomination of the bill in this image (e.g. $1, $5, $10, $20). \
-            Answer in one short sentence, e.g. 'That is a $20 bill.' \
-            If you're not confident, say so instead of guessing.
+            Identify the denomination of the United States currency bill in this image (for example $1, $5, \
+            $10, $20, $50, or $100). Check multiple visible cues such as the printed denomination, corner \
+            numerals, portrait, and layout before answering. Answer in one short sentence, for example \
+            'That is a $20 bill.' If those cues do not agree or are not clear, say you cannot identify the \
+            bill confidently instead of guessing.
             """
 
         case .identifyObject(let hint):

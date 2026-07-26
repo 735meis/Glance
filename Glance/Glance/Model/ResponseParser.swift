@@ -22,7 +22,15 @@ enum ResponseParser {
     private static let maxSentences = 2
 
     static func parse(_ raw: String, intent: QueryIntent) -> ModelAnswer {
-        let cleaned = capSentences(stripPreamble(raw.trimmingCharacters(in: .whitespacesAndNewlines)))
+        let stripped = stripPreamble(raw.trimmingCharacters(in: .whitespacesAndNewlines))
+        let cleaned: String
+        if case .readText = intent {
+            // Reading a page or menu must preserve the complete transcription.
+            // The two-sentence cap is only appropriate for short-answer tasks.
+            cleaned = stripped
+        } else {
+            cleaned = capSentences(stripped)
+        }
         let text = (cleaned.isEmpty || isUncertain(cleaned)) ? fallbackAnswer : cleaned
 
         return ModelAnswer(spokenText: text, displayText: text, isFinal: isFinal(for: intent, text: text))

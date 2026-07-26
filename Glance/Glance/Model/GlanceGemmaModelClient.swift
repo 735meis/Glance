@@ -17,7 +17,7 @@ final class GlanceGemmaModelClient: GemmaModelClient {
     init(modelPath: String) throws {
         let config = try EngineConfig(
             modelPath: modelPath,
-            backend: .cpu(),
+            backend: .gpu,
             visionBackend: .gpu,
             cacheDir: NSTemporaryDirectory()
         )

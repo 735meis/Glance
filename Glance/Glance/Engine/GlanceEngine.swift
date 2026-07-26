@@ -53,8 +53,11 @@ final class GlanceEngine: GlanceEngineProtocol {
                 self.voiceOutput.speak(answer.spokenText)
                 completion(answer)
             case .failure(let error):
+                let spokenMessage = (
+                    error as? UserPresentableGlanceError
+                )?.spokenMessage ?? "Sorry, I couldn't process that."
                 let fallback = ModelAnswer(
-                    spokenText: "Sorry, I couldn't process that.",
+                    spokenText: spokenMessage,
                     displayText: "Error: \(error.localizedDescription)"
                 )
                 self.voiceOutput.speak(fallback.spokenText)

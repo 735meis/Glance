@@ -101,20 +101,51 @@ final class MapNavigator: NSObject, MapNavigating {
                 return
             }
             completion(.success(()))
-            self.speakSteps(route.steps)
+            self.speakRoute(route, destination: destination)
         }
     }
 
-    /// Hackathon v1 cut: speak the whole turn-by-turn route back to back
-    /// as soon as it's found. Live GPS-triggered (or "next"-triggered)
-    /// step advancement is a stretch goal, not required for the demo.
-    private func speakSteps(_ steps: [MKRoute.Step]) {
-        let instructions = steps.map(\.instructions).filter { !$0.isEmpty }
+    private func speakRoute(_ route: MKRoute, destination: MKMapItem) {
+        let instructions = route.steps
+            .map(\.instructions)
+            .filter { !$0.isEmpty }
         guard !instructions.isEmpty else {
             voiceOutput.speak("I found a route, but no step-by-step instructions were available.")
             return
         }
-        voiceOutput.speak(instructions.joined(separator: ". "))
+
+        let destinationName = destination.name ?? "your destination"
+        let travelMinutes = max(1, Int(ceil(route.expectedTravelTime / 60)))
+        let arrivalDate = Date().addingTimeInterval(route.expectedTravelTime)
+        let arrivalFormatter = DateFormatter()
+        arrivalFormatter.locale = .current
+        arrivalFormatter.timeStyle = .short
+        arrivalFormatter.dateStyle = .none
+
+        let distance: String
+        if route.distance < 1_000 {
+            let meters = Int((route.distance / 10).rounded() * 10)
+            distance = "\(max(10, meters)) meters"
+        } else {
+            let miles = route.distance / 1_609.344
+            distance = String(format: "%.1f miles", miles)
+        }
+
+        let numberedSteps = instructions.enumerated().map { index, instruction in
+            index == 0
+                ? "First, \(instruction)"
+                : "Then, \(instruction)"
+        }
+        let advisories = route.advisoryNotices.isEmpty
+            ? ""
+            : " Route notice: \(route.advisoryNotices.joined(separator: ". "))."
+        let summary = """
+        Walking directions to \(destinationName). \
+        The route is \(distance) and should take about \(travelMinutes) minutes. \
+        Your estimated arrival time is \(arrivalFormatter.string(from: arrivalDate)).\(advisories) \
+        \(numberedSteps.joined(separator: ". "))
+        """
+        voiceOutput.speak(summary)
     }
 }
 

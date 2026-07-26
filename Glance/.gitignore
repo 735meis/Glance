@@ -15,3 +15,7 @@ dist/
 .wrangler/
 .env
 .env.local
+
+# Local Gemini credentials. Copy Config/Secrets.xcconfig.example to this
+# path and keep the real key out of source control.
+/Config/Secrets.xcconfig

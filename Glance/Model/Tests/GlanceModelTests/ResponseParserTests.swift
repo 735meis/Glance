@@ -20,6 +20,16 @@ final class ResponseParserTests: XCTestCase {
         XCTAssertEqual(answer.spokenText, "The date is March 2027. It was printed clearly.")
     }
 
+    func testReadTextPreservesAFullPageInsteadOfCappingSentences() {
+        let raw = """
+        First sentence. Second sentence. Third sentence. Fourth sentence. \
+        Fifth sentence with the final line of the page.
+        """
+        let answer = ResponseParser.parse(raw, intent: .readText)
+        XCTAssertEqual(answer.spokenText, raw)
+        XCTAssertTrue(answer.spokenText.contains("Fifth sentence"))
+    }
+
     func testDetectsUncertaintyAndReturnsHonestFailure() {
         let answer = ResponseParser.parse(
             "I'm not sure, I don't see any clear text in this image.",

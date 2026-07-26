@@ -4,12 +4,17 @@ import GlanceEngine
 
 final class PromptBuilderTests: XCTestCase {
     func testReadText() {
-        XCTAssertTrue(PromptBuilder.prompt(for: .readText).lowercased().contains("read the visible text"))
+        let prompt = PromptBuilder.prompt(for: .readText).lowercased()
+        XCTAssertTrue(prompt.contains("read all clearly visible text"))
+        XCTAssertTrue(prompt.contains("do not summarize"))
+        XCTAssertTrue(prompt.contains("full book page"))
     }
 
     func testIdentifyObjectEmptyHintMeansCurrency() {
         let prompt = PromptBuilder.prompt(for: .identifyObject(hint: ""))
         XCTAssertTrue(prompt.contains("denomination"))
+        XCTAssertTrue(prompt.contains("multiple visible cues"))
+        XCTAssertTrue(prompt.contains("instead of guessing"))
     }
 
     func testIdentifyObjectWithHint() {

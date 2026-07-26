@@ -12,11 +12,25 @@
 
 /* Begin PBXFileReference section */
 		B2A1095D30152FAB007EFF7C /* Glance.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Glance.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0DE00000000000000000001 /* Config/Gemini.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Gemini.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		C0DE00000000000000000002 /* Exceptions for "Glance" folder in "Glance" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = B2A1095C30152FAB007EFF7C /* Glance */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		B2A1095F30152FAB007EFF7C /* Glance */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				C0DE00000000000000000002 /* Exceptions for "Glance" folder in "Glance" target */,
+			);
 			path = Glance;
 			sourceTree = "<group>";
 		};
@@ -37,6 +51,7 @@
 		B2A1095430152FAB007EFF7C = {
 			isa = PBXGroup;
 			children = (
+				C0DE00000000000000000001 /* Config/Gemini.xcconfig */,
 				B2A1095F30152FAB007EFF7C /* Glance */,
 				B2A1095E30152FAB007EFF7C /* Products */,
 			);
@@ -252,6 +267,7 @@
 		};
 		B2A1096930152FAC007EFF7C /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = C0DE00000000000000000001 /* Config/Gemini.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -262,17 +278,18 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Glance/Info.plist;
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Glance uses the rear camera to answer questions about what you point at.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Glance uses your location to give walking directions when you ask to navigate somewhere.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Glance uses the microphone so you can ask questions about what the camera sees.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Glance converts your spoken question into text so it can answer your request.";
-				INFOPLIST_KEY_UIFileSharingEnabled = YES;
-				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphoneos*]" = UIStatusBarStyleDefault;
@@ -302,6 +319,7 @@
 		};
 		B2A1096A30152FAC007EFF7C /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = C0DE00000000000000000001 /* Config/Gemini.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -312,17 +330,18 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Glance/Info.plist;
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Glance uses the rear camera to answer questions about what you point at.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Glance uses your location to give walking directions when you ask to navigate somewhere.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Glance uses the microphone so you can ask questions about what the camera sees.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Glance converts your spoken question into text so it can answer your request.";
-				INFOPLIST_KEY_UIFileSharingEnabled = YES;
-				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphoneos*]" = UIStatusBarStyleDefault;
